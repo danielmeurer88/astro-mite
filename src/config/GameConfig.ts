@@ -104,7 +104,8 @@ export const GameConfig = {
   CAMERA_VIEW_SCALE: 1.08,
 
   /**
-   * Camera zoom levels, selectable with keys 1–6 during play. The visible
+   * Camera zoom levels, selectable with keys 1–4 during play. The four
+   * levels (1, 2, 3, 6) span the same 1–6 zoom range as before; the visible
    * half-height is divided by the level, so higher = closer/more zoomed in.
    * Level 2 is the default (same working area as the old fixed zoom 2).
    */

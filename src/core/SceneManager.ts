@@ -21,7 +21,7 @@ export class SceneManager {
   private followTarget: THREE.Vector2 | null = null;
   private viewWidth = 0;
   private viewHeight = 0;
-  /** Selectable zoom level (keys 1–6); higher = more zoomed in. */
+  /** Selectable zoom level (keys 1–4); higher = more zoomed in. */
   private zoomLevel: number = GameConfig.CAMERA_ZOOM_DEFAULT;
   /** Radius of the currently loaded level (0 = none loaded yet). */
   private worldRadius = 0;

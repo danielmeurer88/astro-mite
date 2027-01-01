@@ -96,7 +96,7 @@ export class HudScreen {
       h(
         'div',
         'hud-controls',
-        'W — thrust · S — reverse · A / D — rotate · 1–6 — zoom · Esc — pause',
+        'W — thrust · S — reverse · A / D — rotate · 1–4 — zoom · Esc — pause',
       ),
     );
   }

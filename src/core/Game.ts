@@ -29,6 +29,7 @@ import { buildLevel } from '../levels/LevelData';
 import { getLevelDefinition, levelExists, LEVEL_COUNT } from '../levels/LevelRegistry';
 
 import { UIManager, type HudStats, type LevelSelectEntry, type WinInfo, type LoseInfo } from '../ui/UIManager';
+import { TouchControls } from '../ui/TouchControls';
 import { LANDING_COLOR } from '../ui/OffscreenIndicator';
 
 /**
@@ -54,6 +55,8 @@ export class Game {
   /** Active 3→0 celebration after a successful landing (null otherwise). */
   private winCountdown: WinCountdown | null = null;
   private countdownShown = -1;
+  /** On-screen arrow pad, shown only on touch-capable devices. */
+  private readonly touchControls: TouchControls;
   /** Explosion currently playing after a destruction (freezes the simulation). */
   private explosion: Explosion | null = null;
   /** Runs once the destruction explosion finishes (respawn / level lost). */
@@ -88,9 +91,15 @@ export class Game {
       onNextLevel: () => this.startLevel(this.currentLevelNumber + 1),
       onMenu: () => this.goToMenu(),
       onResume: () => this.resume(),
+      onResetRun: () => {
+        this.resetRun();
+        this.ui.showPlaying();
+      },
     });
 
     this.loop = new Loop((dt) => this.update(dt));
+
+    this.touchControls = new TouchControls(uiRoot, this.input);
   }
 
   /** Boot the game: start the loop and show the menu. */
@@ -107,6 +116,7 @@ export class Game {
     this.loop.stop();
     this.input.detach();
     this.cancelExplosion();
+    this.touchControls.dispose();
     this.clearLevel();
     this.sceneManager.dispose();
     this.ui.dispose();
@@ -339,7 +349,7 @@ export class Game {
   private updateLive(dt: number): void {
     const intents = this.input.getIntents();
 
-    // Camera zoom selection (keys 1–6) while a level is loaded.
+    // Camera zoom selection (keys 1–4) while a level is loaded.
     if (intents.zoomLevel !== null && this.level) {
       this.sceneManager.setZoomLevel(intents.zoomLevel);
       this.ui.setMessage(`Camera zoom ${this.sceneManager.getZoomLevel()}`);
@@ -440,6 +450,8 @@ export class Game {
     } else {
       this.ui.hideIndicators();
     }
+
+    this.touchControls.setActive(isSimulationActive(this.state));
   }
 
   /** One physics/gameplay step while PLAYING. */
@@ -550,6 +562,7 @@ export class Game {
     position: Vector2,
     onExplosionDone: () => void,
   ): void {
+    this.touchControls.setActive(false);
     this.explosion = new Explosion(position);
     this.sceneManager.addObject(this.explosion.group);
     this.pendingAfterExplosion = onExplosionDone;
@@ -564,6 +577,7 @@ export class Game {
     this.explosion.dispose();
     this.explosion = null;
     this.pendingAfterExplosion = null;
+    this.touchControls.setActive(false);
   }
 
   private hudStats(): HudStats {

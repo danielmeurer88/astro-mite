@@ -75,8 +75,7 @@ body {
   border: 1px solid var(--panel-border);
   border-radius: 14px;
   padding: 32px 40px;
-  min-width: 340px;
-  max-width: 520px;
+  width: clamp(calc(100% - 10px), 340px, 520px);
   box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(8px);
   text-align: center;
@@ -266,6 +265,7 @@ body {
 
 .hud-top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
@@ -474,4 +474,76 @@ body {
 
 .offscreen-arrow.green {
   filter: drop-shadow(0 0 5px rgba(74, 220, 128, 0.6));
+}
+
+/* ── Touch controls (on-screen arrow pad for touch devices) ─────────────── */
+
+.touch-controls {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(2, 44px);
+  justify-content: center;
+  gap: 12px;
+  padding:
+    0
+    max(0.75rem, env(safe-area-inset-right, 0px))
+    max(0.75rem, env(safe-area-inset-bottom, 0px))
+    max(0.75rem, env(safe-area-inset-left, 0px));
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.touch-controls.visible {
+  visibility: visible;
+  opacity: 1;
+}
+
+.touch-btn {
+  pointer-events: auto;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(103, 232, 249, 0.35);
+  background: rgba(103, 232, 249, 0.1);
+  color: var(--accent);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    transform 0.08s ease,
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.touch-btn:active {
+  transform: scale(0.94);
+  background: rgba(103, 232, 249, 0.28);
+  border-color: var(--accent);
+}
+
+.touch-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .touch-controls,
+  .touch-btn {
+    transition: none;
+  }
 }

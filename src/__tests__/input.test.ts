@@ -8,6 +8,7 @@ function makeInput(): {
   input: InputManager;
   keyDown: (key: string) => void;
   keyUp: (key: string) => void;
+  blur: () => void;
 } {
   const handlers = new Map<string, Handler>();
   const target = {
@@ -20,6 +21,7 @@ function makeInput(): {
     input,
     keyDown: (key: string) => handlers.get('keydown')?.({ key, preventDefault: () => {} }),
     keyUp: (key: string) => handlers.get('keyup')?.({ key }),
+    blur: () => handlers.get('blur')?.({} as never),
   };
 }
 
@@ -86,5 +88,59 @@ describe('InputManager — thrust (W forward, S reverse)', () => {
     keyDown('w');
     keyDown('s');
     expect(input.getIntents().thrust).toBe(0);
+  });
+});
+
+describe('InputManager — touch arrow buttons', () => {
+  it('maps touch forward/reverse to +1/−1, overriding keyboard thrust while held', () => {
+    const { input } = makeInput();
+    input.setTouchButton('thrust-forward', true);
+    expect(input.getIntents().thrust).toBe(1);
+    input.setTouchButton('thrust-forward', false);
+    expect(input.getIntents().thrust).toBe(0);
+
+    input.setTouchButton('thrust-reverse', true);
+    expect(input.getIntents().thrust).toBe(-1);
+    input.setTouchButton('thrust-reverse', false);
+  });
+
+  it('cancels when both touch thrust directions are held', () => {
+    const { input } = makeInput();
+    input.setTouchButton('thrust-forward', true);
+    input.setTouchButton('thrust-reverse', true);
+    expect(input.getIntents().thrust).toBe(0);
+    input.setTouchButton('thrust-forward', false);
+    input.setTouchButton('thrust-reverse', false);
+  });
+
+  it('maps touch rotate buttons and combines with keyboard rotate', () => {
+    const { input, keyDown } = makeInput();
+    input.setTouchButton('rotate-left', true);
+    expect(input.getIntents().rotateLeft).toBe(true);
+    expect(input.getIntents().rotateRight).toBe(false);
+
+    keyDown('d'); // keyboard right also held
+    expect(input.getIntents().rotateRight).toBe(true);
+    input.setTouchButton('rotate-left', false);
+    expect(input.getIntents().rotateLeft).toBe(false);
+    expect(input.getIntents().rotateRight).toBe(true);
+    input.setTouchButton('rotate-right', false);
+  });
+
+  it('releases touch buttons on blur', () => {
+    const { input, blur } = makeInput();
+    input.setTouchButton('thrust-forward', true);
+    blur();
+    expect(input.getIntents().thrust).toBe(0);
+  });
+
+  it('clears touch state with clear()', () => {
+    const { input } = makeInput();
+    input.setTouchButton('thrust-forward', true);
+    input.setTouchButton('rotate-right', true);
+    input.clear();
+    const intents = input.getIntents();
+    expect(intents.thrust).toBe(0);
+    expect(intents.rotateRight).toBe(false);
   });
 });

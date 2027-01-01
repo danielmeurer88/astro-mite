@@ -24,6 +24,7 @@ export interface UiCallbacks {
   onNextLevel: () => void;
   onMenu: () => void;
   onResume: () => void;
+  onResetRun: () => void;
 }
 
 export interface WinInfo {
@@ -142,6 +143,7 @@ export class UIManager {
       ['The simulation is frozen.'],
       [
         { label: 'Resume', primary: true, action: this.callbacks.onResume },
+        { label: 'Reset run', action: this.callbacks.onResetRun },
         { label: 'Main menu', action: this.callbacks.onMenu },
       ],
     );
