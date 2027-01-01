@@ -75,10 +75,15 @@ body {
   border: 1px solid var(--panel-border);
   border-radius: 14px;
   padding: 32px 40px;
-  width: clamp(calc(100% - 10px), 340px, 520px);
+  width: 400px;
   box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(8px);
   text-align: center;
+
+  @media screen and (width <= 420px) {
+    width: calc(100% - 20px);
+  }
+
 }
 
 .panel-title {

@@ -24,7 +24,7 @@ export const STORAGE_KEY = 'astroMite';
 
 function defaultData(): SaveData {
   return {
-    unlockedLevels: [0], // Introduction is always available first.
+    unlockedLevels: [1], // The first level is never locked.
     bestTimes: {},
     options: { sound: true, difficulty: 'normal' },
   };
@@ -73,9 +73,9 @@ export class SaveManager {
         Array.isArray(parsed.unlockedLevels) && parsed.unlockedLevels.length > 0
           ? [...new Set(parsed.unlockedLevels)]
           : fallback.unlockedLevels;
-      // The Introduction level is always unlocked, even for older saves.
-      if (!unlocked.includes(0)) {
-        unlocked.push(0);
+      // The first level is always unlocked, even for older saves.
+      if (!unlocked.includes(1)) {
+        unlocked.push(1);
         unlocked.sort((a, b) => a - b);
       }
       this.data = {
