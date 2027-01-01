@@ -1,0 +1,46 @@
+# ============================================================
+# astro-mite — Vite / Node project .gitignore
+# Optimised for a Vite + TypeScript game (src/ layout, tests, lint)
+# ============================================================
+
+# --- Dependencies & build output ---
+node_modules/
+dist/                    # Vite build output (vite.config.ts: outDir: 'dist')
+build/
+out/
+coverage/                 # Vitest coverage
+.vite/                    # Vite cache (if hoisted outside node_modules)
+.astro/                   # Astro dev/build cache
+
+# --- Environment variables (never commit real secrets) ---
+.env
+.env.*
+!.env.example           # allow committing example config
+.env.development.local
+.env.test.local
+.env.production.local
+
+# --- Logs ---
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+*.log
+
+# --- Editor / OS files ---
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# --- TypeScript / tooling caches ---
+*.tsbuildinfo
+tsconfig.tsbuildinfo
+.eslintcache
+.prettiercache
+.cache/
+
+# --- Optional tooling caches (uncomment if you add them) ---
+# .turbo/
+# .nx/
