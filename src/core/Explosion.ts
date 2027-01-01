@@ -72,9 +72,9 @@ export class Explosion {
       const angle = Math.random() * Math.PI * 2;
       const speed = 4 + Math.random() * 9;
       shard.position.set(
-        position.x + Math.cos(angle) * 0.35,
-        position.y + Math.sin(angle) * 0.35,
-        GameConfig.EXPLOSION_Z_OFFSET,
+        Math.cos(angle) * 0.35,
+        Math.sin(angle) * 0.35,
+        0,
       );
       shard.rotation.z = Math.random() * Math.PI * 2;
       this.shards.push(shard);
