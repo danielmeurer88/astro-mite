@@ -5,17 +5,16 @@
 
 # --- Dependencies & build output ---
 node_modules/
-dist/                    # Vite build output (vite.config.ts: outDir: 'dist')
+dist/
 build/
 out/
-coverage/                 # Vitest coverage
-.vite/                    # Vite cache (if hoisted outside node_modules)
-.astro/                   # Astro dev/build cache
+coverage/
+.vite/
 
 # --- Environment variables (never commit real secrets) ---
 .env
 .env.*
-!.env.example           # allow committing example config
+!.env.example
 .env.development.local
 .env.test.local
 .env.production.local

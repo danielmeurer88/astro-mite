@@ -90,6 +90,16 @@ export const GameConfig = {
    */
   WIN_COUNTDOWN_STEP_SECONDS: 1.0,
 
+  /** Destruction effect: total animation length (seconds) before gameplay
+   * resumes (respawn or level-lost screen) after the ship is destroyed. */
+  EXPLOSION_LIFETIME: 0.9,
+
+  /**
+   * Z offset for gameplay effects (explosion shards) so they render in front
+   * of the z≈0 decorations instead of z-fighting them.
+   */
+  EXPLOSION_Z_OFFSET: 2,
+
   /** Camera framing: how much of the level view radius is visible (half-height). */
   CAMERA_VIEW_SCALE: 1.08,
 

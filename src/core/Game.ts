@@ -1,4 +1,6 @@
+import type { Vector2 } from 'three';
 import { GameState, isSimulationActive } from './GameState';
+import { Explosion } from './Explosion';
 import { Loop } from './Loop';
 import { InputManager, type InputIntents } from './InputManager';
 import { SceneManager } from './SceneManager';
@@ -26,13 +28,8 @@ import { LandAction } from '../actions/LandAction';
 import { buildLevel } from '../levels/LevelData';
 import { getLevelDefinition, levelExists, LEVEL_COUNT } from '../levels/LevelRegistry';
 
-import {
-  UIManager,
-  type HudStats,
-  type LevelSelectEntry,
-  type WinInfo,
-  type LoseInfo,
-} from '../ui/UIManager';
+import { UIManager, type HudStats, type LevelSelectEntry, type WinInfo, type LoseInfo } from '../ui/UIManager';
+import { LANDING_COLOR } from '../ui/OffscreenIndicator';
 
 /**
  * The orchestrator: owns the loop, the current state, and the level lifecycle.
@@ -57,6 +54,10 @@ export class Game {
   /** Active 3→0 celebration after a successful landing (null otherwise). */
   private winCountdown: WinCountdown | null = null;
   private countdownShown = -1;
+  /** Explosion currently playing after a destruction (freezes the simulation). */
+  private explosion: Explosion | null = null;
+  /** Runs once the destruction explosion finishes (respawn / level lost). */
+  private pendingAfterExplosion: (() => void) | null = null;
 
   // Actions (verbs) — instantiated once, reused every frame.
   private readonly rotateAction = new RotateAction();
@@ -105,6 +106,7 @@ export class Game {
   dispose(): void {
     this.loop.stop();
     this.input.detach();
+    this.cancelExplosion();
     this.clearLevel();
     this.sceneManager.dispose();
     this.ui.dispose();
@@ -144,6 +146,7 @@ export class Game {
       return;
     }
 
+    this.cancelExplosion();
     this.clearLevel();
     this.currentLevelNumber = levelNumber;
 
@@ -306,6 +309,34 @@ export class Game {
   // ── Main loop ──────────────────────────────────────────────────────────────
 
   private update(dt: number): void {
+    if (!this.explosion) {
+      this.updateLive(dt);
+      return;
+    }
+
+    // Destruction sequence: the explosion plays before anything else — no
+    // inputs, simulation or camera movement while the ship is being consumed.
+    // Rendering continues so the player sees the effect.
+    this.explosion.advance(dt);
+    this.ui.hideIndicators();
+    if (!this.explosion.isDone) {
+      this.sceneManager.render();
+      return;
+    }
+
+    // Animation finished: drop the effect and run a normal frame so the
+    // respawn (or level-lost screen) appears right away.
+    const finish = this.pendingAfterExplosion;
+    this.sceneManager.removeObject(this.explosion.group);
+    this.explosion.dispose();
+    this.explosion = null;
+    this.pendingAfterExplosion = null;
+    finish?.();
+    this.updateLive(dt);
+  }
+
+  /** The normal per-frame update (inputs, simulation, HUD, render). */
+  private updateLive(dt: number): void {
     const intents = this.input.getIntents();
 
     // Camera zoom selection (keys 1–6) while a level is loaded.
@@ -343,6 +374,11 @@ export class Game {
       // The world keeps moving during the win countdown: inputs, gravity,
       // orbits and the level timer all advance as usual.
       this.stepSimulation(dt, intents);
+      if (this.explosion) {
+        // Destruction fired mid-step: stop here so the ship hides and the
+        // explosion takes over instead of moving the world for one frame.
+        return;
+      }
       this.ship.update(dt);
       this.level.update(dt);
       this.starfield?.update(dt);
@@ -366,16 +402,36 @@ export class Game {
       // Ease the camera toward the ship every frame (no-op when it's settled).
       this.sceneManager.updateCamera(dt);
 
-      // Off-screen treasure arrows while the simulation is live (including
-      // during the win countdown).
+      // Off-screen objective arrows while the simulation is live (including
+      // during the win countdown). Once all treasure is collected the objective
+      // becomes the landing platform: a green arrow marks it whenever it is even
+      // partially off-screen.
       if (isSimulationActive(this.state)) {
         const viewport = this.sceneManager.getViewportSize();
-        this.ui.updateIndicators(
-          this.level.treasures,
-          this.sceneManager.camera,
-          viewport.width,
-          viewport.height,
-        );
+        if (this.level.allTreasuresCollected()) {
+          const platform = this.level.platform;
+          this.ui.updateIndicators(
+            [
+              {
+                position: { x: platform.position.x, y: platform.position.y },
+                collected: false,
+                color: LANDING_COLOR,
+                extentDir: { x: platform.tangent.x, y: platform.tangent.y },
+                extentHalf: platform.barLength / 2,
+              },
+            ],
+            this.sceneManager.camera,
+            viewport.width,
+            viewport.height,
+          );
+        } else {
+          this.ui.updateIndicators(
+            this.level.treasures,
+            this.sceneManager.camera,
+            viewport.width,
+            viewport.height,
+          );
+        }
       } else {
         this.ui.hideIndicators();
       }
@@ -434,20 +490,32 @@ export class Game {
 
     for (const treasure of events.collectedTreasures) {
       this.collectAction.apply(treasure);
-      this.ui.setMessage(`Treasure collected! ${level.collectedCount}/${level.totalTreasures}`);
+      if (level.allTreasuresCollected()) {
+        this.ui.setMessage('All treasures collected! Land on the platform to win.');
+      } else {
+        this.ui.setMessage(`Treasure collected! ${level.collectedCount}/${level.totalTreasures}`);
+      }
     }
 
     for (const hit of events.bodyHits) {
       const result = this.damageAction.apply(ship, hit);
       if (result.outOfLives) {
-        this.levelLost('The ship was destroyed.');
+        ship.mesh.visible = false;
+        this.startExplosion(ship.position, () =>
+          this.levelLost('The ship was destroyed.'),
+        );
         return;
       }
       if (result.destroyed) {
-        ship.resetToPlatform(level.platform);
-        level.resetTreasures();
-        this.ui.setMessage('Ship destroyed! Respawning — all treasures reset.');
-      } else if (result.landed) {
+        ship.mesh.visible = false;
+        this.startExplosion(ship.position, () => {
+          ship.resetToPlatform(level.platform);
+          level.resetTreasures();
+          this.ui.setMessage('Ship destroyed! Respawning — all treasures reset.');
+        });
+        return;
+      }
+      if (result.landed) {
         this.ui.setMessage('Gentle touchdown — no damage.');
       } else if (result.damage > 0) {
         this.ui.setMessage(`Impact! Hull -${Math.round(result.damage)}`);
@@ -472,6 +540,30 @@ export class Game {
     if (this.state === GameState.PLAYING && this.landAction.check(ship, level)) {
       this.startWinCountdown();
     }
+  }
+
+  /**
+   * Start the destruction sequence: freeze the simulation and play the
+   * explosion before `onExplosionDone` runs (respawn or level lost).
+   */
+  private startExplosion(
+    position: Vector2,
+    onExplosionDone: () => void,
+  ): void {
+    this.explosion = new Explosion(position);
+    this.sceneManager.addObject(this.explosion.group);
+    this.pendingAfterExplosion = onExplosionDone;
+  }
+
+  /** Stop any running explosion and release its meshes. */
+  private cancelExplosion(): void {
+    if (!this.explosion) {
+      return;
+    }
+    this.sceneManager.removeObject(this.explosion.group);
+    this.explosion.dispose();
+    this.explosion = null;
+    this.pendingAfterExplosion = null;
   }
 
   private hudStats(): HudStats {

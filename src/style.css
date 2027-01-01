@@ -471,3 +471,7 @@ body {
   filter: drop-shadow(0 0 5px rgba(255, 209, 102, 0.55));
   will-change: transform, left, top;
 }
+
+.offscreen-arrow.green {
+  filter: drop-shadow(0 0 5px rgba(74, 220, 128, 0.6));
+}
